@@ -1,10 +1,11 @@
 import os
 import io
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from PIL import Image
 import numpy as np
 from google import genai
-from google.genai import types
 
 def remove_solid_bg_and_hard_edge(img: Image.Image, shirt_tone: str = "dark", tolerance: int = 35) -> Image.Image:
     """কোনো ভারী AI মডেল ছাড়াই মাত্র ১ সেকেন্ডে সলিড ব্যাকগ্রাউন্ড রিমুভ ও হার্ড-এজ ক্লিনআপ"""
@@ -45,6 +46,14 @@ def fit_to_gearlaunch_canvas(img: Image.Image, canvas_w=3600, canvas_h=4800) -> 
     canvas.paste(resized, (paste_x, paste_y), resized)
     return canvas
 
+def generate_image_free(prompt: str, width: int = 1024, height: int = 1365) -> bytes:
+    """Pollinations.ai দিয়ে সম্পূর্ণ ফ্রি এবং কোনো API Key ছাড়াই হাই-রেজোলিউশন ইমেজ জেনারেট"""
+    encoded_prompt = urllib.parse.quote(prompt)
+    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true&model=flux"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return resp.read()
+
 def main():
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
@@ -72,27 +81,17 @@ def main():
     - High contrast colors suitable for a {shirt_tone} t-shirt.
     - Centered composition, {bg_instruction}.
     - 100% original, copyright-free, no logos.
-    Output ONLY the final prompt text.
+    Output ONLY the final prompt text, under 60 words.
     """
     prompt_resp = client.models.generate_content(
-       model="gemini-3.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         contents=prompt_req,
     )
     optimized_prompt = prompt_resp.text.strip()
     print(f"অপ্টিমাইজড প্রম্পট: {optimized_prompt}", flush=True)
 
-    print("[2/4] Imagen দিয়ে ইমেজ জেনারেট হচ্ছে...", flush=True)
-    img_result = client.models.generate_images(
-        model="imagen-3.0-generate-002",
-        prompt=optimized_prompt,
-        config=types.GenerateImagesConfig(
-            number_of_images=1,
-            aspect_ratio="3:4",
-            output_mime_type="image/png",
-        ),
-    )
-
-    raw_bytes = img_result.generated_images[0].image.image_bytes
+    print("[2/4] ফ্রি Flux ইমেজ জেনারেটর দিয়ে ছবি তৈরি হচ্ছে...", flush=True)
+    raw_bytes = generate_image_free(optimized_prompt, width=1024, height=1365)
     raw_img = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
 
     print("[3/4] ব্যাকগ্রাউন্ড রিমুভ এবং হার্ড-এজ ক্লিনআপ চলছে...", flush=True)
