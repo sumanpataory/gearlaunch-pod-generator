@@ -7,21 +7,27 @@ from PIL import Image
 import numpy as np
 from google import genai
 
-def remove_solid_bg_and_hard_edge(img: Image.Image, shirt_tone: str = "dark", tolerance: int = 35) -> Image.Image:
-    """কোনো ভারী AI মডেল ছাড়াই মাত্র ১ সেকেন্ডে সলিড ব্যাকগ্রাউন্ড রিমুভ ও হার্ড-এজ ক্লিনআপ"""
+def crop_watermark(img: Image.Image, bottom_px: int = 60) -> Image.Image:
+    """নিচের ডান কোণায় থাকা pollinations.ai ওয়াটারমার্কটি কেটে ফেলে"""
+    w, h = img.size
+    if h > bottom_px * 2:
+        return img.crop((0, 0, w, h - bottom_px))
+    return img
+
+def smart_bg_remove_and_hard_edge(img: Image.Image, tolerance: int = 45) -> Image.Image:
+    """কোণার আসল ব্যাকগ্রাউন্ড রঙ নিজেই ডিটেক্ট করে শুধু বাইরের অংশ রিমুভ করে (ডিজাইনের ভেতরের রঙ অক্ষত রাখে)"""
     img = img.convert("RGBA")
     arr = np.array(img, dtype=np.int16)
+    h, w = arr.shape[:2]
 
-    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    # চার কোণার গড় রঙকে ব্যাকগ্রাউন্ড কালার হিসেবে ধরা
+    corners = np.array([arr[5, 5, :3], arr[5, w-6, :3], arr[h-6, 5, :3], arr[h-6, w-6, :3]])
+    bg_color = np.median(corners, axis=0)
 
-    if shirt_tone == "dark":
-        # পিওর ব্ল্যাক (#000000) ব্যাকগ্রাউন্ড রিমুভ
-        is_bg = (r <= tolerance) & (g <= tolerance) & (b <= tolerance)
-    else:
-        # পিওর হোয়াইট (#FFFFFF) ব্যাকগ্রাউন্ড রিমুভ
-        is_bg = (r >= 255 - tolerance) & (g >= 255 - tolerance) & (b >= 255 - tolerance)
+    # ব্যাকগ্রাউন্ড রঙের সাথে প্রতিটি পিক্সেলের পার্থক্য বের করা
+    diff = np.sqrt(np.sum((arr[:, :, :3] - bg_color) ** 2, axis=2))
+    is_bg = diff <= tolerance
 
-    # হার্ড-এজ আলফা চ্যানেল (0 বা 255 — কোনো সেমি-ট্রান্সপারেন্ট পিক্সেল থাকবে না)
     out = arr.astype(np.uint8)
     out[:, :, 3] = np.where(is_bg, 0, 255).astype(np.uint8)
     return Image.fromarray(out, mode="RGBA")
@@ -46,10 +52,10 @@ def fit_to_gearlaunch_canvas(img: Image.Image, canvas_w=3600, canvas_h=4800) -> 
     canvas.paste(resized, (paste_x, paste_y), resized)
     return canvas
 
-def generate_image_free(prompt: str, width: int = 1024, height: int = 1365) -> bytes:
-    """Pollinations.ai দিয়ে সম্পূর্ণ ফ্রি এবং কোনো API Key ছাড়াই হাই-রেজোলিউশন ইমেজ জেনারেট"""
+def generate_image_free(prompt: str, width: int = 1024, height: int = 1280) -> bytes:
+    """Pollinations.ai দিয়ে ফ্রি হাই-রেজোলিউশন ইমেজ জেনারেট"""
     encoded_prompt = urllib.parse.quote(prompt)
-    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true&model=flux"
+    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true&enhance=true&model=flux"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=120) as resp:
         return resp.read()
@@ -65,23 +71,22 @@ def main():
     client = genai.Client(api_key=api_key)
 
     bg_instruction = (
-        "isolated on a completely flat solid pure black (#000000) background"
-        if shirt_tone == "dark"
-        else "isolated on a completely flat solid pure white (#FFFFFF) background"
+        "centered on a completely solid pure white (#FFFFFF) background with a thick outer border"
+        if shirt_tone == "light"
+        else "centered on a completely solid pure black (#000000) background with NO rectangular frame"
     )
 
-    print(f"[1/4] Gemini API দিয়ে প্রম্পট তৈরি হচ্ছে: '{user_idea}'...", flush=True)
+    print(f"[1/4] Gemini API দিয়ে প্রো-লেভেল POD প্রম্পট তৈরি হচ্ছে: '{user_idea}'...", flush=True)
     prompt_req = f"""
-    Convert the following t-shirt design idea into a single detailed image generation prompt.
+    Convert the following t-shirt design idea into a single crisp image generation prompt.
     Idea: "{user_idea}"
     Strict Rules:
-    - Vector-style flat illustration or bold vintage screenprint aesthetic.
-    - Clean, crisp, hard edges with bold outlines.
-    - NO gradients, NO smoke, NO soft glow, NO drop shadows.
-    - High contrast colors suitable for a {shirt_tone} t-shirt.
-    - Centered composition, {bg_instruction}.
-    - 100% original, copyright-free, no logos.
-    Output ONLY the final prompt text, under 60 words.
+    - Flat 2D vector t-shirt graphic illustration, bold vintage screenprint emblem/die-cut sticker style.
+    - Very thick clean dark outlines, flat solid vibrant colors.
+    - NO 3D shading, NO blurry gradients, NO realistic photo textures, NO rectangular box/poster frame.
+    - {bg_instruction}.
+    - High contrast, 100% original, copyright-free.
+    Output ONLY the final prompt text, under 55 words.
     """
     prompt_resp = client.models.generate_content(
         model="gemini-3.5-flash-lite",
@@ -90,12 +95,13 @@ def main():
     optimized_prompt = prompt_resp.text.strip()
     print(f"অপ্টিমাইজড প্রম্পট: {optimized_prompt}", flush=True)
 
-    print("[2/4] ফ্রি Flux ইমেজ জেনারেটর দিয়ে ছবি তৈরি হচ্ছে...", flush=True)
-    raw_bytes = generate_image_free(optimized_prompt, width=1024, height=1365)
+    print("[2/4] ইমেজ জেনারেট হচ্ছে...", flush=True)
+    raw_bytes = generate_image_free(optimized_prompt, width=1024, height=1280)
     raw_img = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
 
-    print("[3/4] ব্যাকগ্রাউন্ড রিমুভ এবং হার্ড-এজ ক্লিনআপ চলছে...", flush=True)
-    clean_img = remove_solid_bg_and_hard_edge(raw_img, shirt_tone=shirt_tone, tolerance=35)
+    print("[3/4] ওয়াটারমার্ক ক্রপ, স্মার্ট ব্যাকগ্রাউন্ড রিমুভ এবং হার্ড-এজ ক্লিনআপ চলছে...", flush=True)
+    no_wm_img = crop_watermark(raw_img, bottom_px=65)
+    clean_img = smart_bg_remove_and_hard_edge(no_wm_img, tolerance=45)
 
     print("[4/4] GearLaunch সাইজিং (3600x4800 px, 300 DPI) করা হচ্ছে...", flush=True)
     final_img = fit_to_gearlaunch_canvas(clean_img, 3600, 4800)
