@@ -75,7 +75,7 @@ def main():
     Output ONLY the final prompt text.
     """
     prompt_resp = client.models.generate_content(
-        model="gemini-2.5-flash",
+       model="gemini-3.5-flash-lite",
         contents=prompt_req,
     )
     optimized_prompt = prompt_resp.text.strip()
