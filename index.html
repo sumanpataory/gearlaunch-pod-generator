@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GearLaunch POD Generator — Print-Ready Preview</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a27;
+      --surface-2: #1a2335;
+      --border: #26324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --checker-a: #1e2636;
+      --checker-b: #141a26;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Bengali", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #131d31 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      padding: 2rem 1rem 3.5rem;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 0.25rem 0.85rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 3.5vw, 2.3rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.45rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .spec-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.2rem 0.6rem;
+    }
+
+    .preview-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 460px;
+      padding: 2rem;
+      background-color: var(--checker-b);
+      background-image:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 620px;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
+    }
+
+    .fallback {
+      display: none;
+      text-align: center;
+      max-width: 480px;
+      padding: 2rem;
+      background: rgba(11, 15, 23, 0.88);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+    }
+
+    .fallback h2 {
+      font-size: 1.15rem;
+      margin-bottom: 0.5rem;
+      color: var(--text);
+    }
+
+    .fallback p {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      padding: 1.35rem 1.25rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.78rem 1.5rem;
+      border-radius: 10px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #06131f;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .instructions {
+      margin-top: 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+    }
+
+    .instructions h2 {
+      font-size: 1.05rem;
+      margin-bottom: 0.75rem;
+      color: var(--accent);
+    }
+
+    .instructions ol {
+      padding-left: 1.25rem;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .instructions li {
+      margin-bottom: 0.4rem;
+    }
+
+    .instructions code {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      padding: 0.12rem 0.4rem;
+      border-radius: 5px;
+      font-size: 0.86rem;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 1.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">Cloud POD Pipeline • GitHub Actions</span>
+      <h1>GearLaunch Print-Ready T-Shirt Generator</h1>
+      <p class="subtitle">
+        সর্বশেষ তৈরি করা প্রিন্ট-রেডি ট্রান্সপারেন্ট ডিজাইনের প্রিভিউ — সব ইমেজ জেনারেশন ও ব্যাকগ্রাউন্ড রিমুভাল GitHub Actions ক্লাউডে সম্পন্ন হয়।
+      </p>
+    </header>
+
+    <main class="card">
+      <div class="preview-toolbar">
+        <strong>সর্বশেষ ডিজাইন প্রিভিউ (output/latest.png)</strong>
+        <div class="specs">
+          <span class="spec-pill">3600 × 4800 px</span>
+          <span class="spec-pill">300 DPI</span>
+          <span class="spec-pill">Transparent RGBA</span>
+          <span class="spec-pill">sRGB PNG</span>
+        </div>
+      </div>
+
+      <div class="preview-box">
+        <img
+          id="designPreview"
+          src="output/latest.png"
+          alt="Latest GearLaunch print-ready t-shirt design"
+        />
+        <div id="fallbackMessage" class="fallback">
+          <h2>এখনও কোনো ডিজাইন তৈরি হয়নি / No design yet</h2>
+          <p>
+            প্রথম ডিজাইন তৈরি করতে GitHub রিপোজিটরির
+            <code>Actions → GearLaunch POD Generator → Run workflow</code>
+            অপশনে গিয়ে আপনার ডিজাইন আইডিয়া দিন।
+          </p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a
+          id="downloadBtn"
+          class="btn btn-primary"
+          href="output/latest.png"
+          download="gearlaunch_print_ready.png"
+        >
+          ⬇ Download Print-Ready PNG (gearlaunch_print_ready.png)
+        </a>
+        <button class="btn btn-secondary" type="button" onclick="window.location.reload()">
+          ↻ Refresh Preview
+        </button>
+      </div>
+    </main>
+
+    <section class="instructions">
+      <h2>কীভাবে নতুন ডিজাইন তৈরি করবেন (How to Generate)</h2>
+      <ol>
+        <li>আপনার GitHub রিপোজিটরি খুলে উপরের <code>Actions</code> ট্যাবে যান।</li>
+        <li>বাম পাশের তালিকা থেকে <code>GearLaunch POD Generator</code> সিলেক্ট করুন।</li>
+        <li>ডান পাশের <code>Run workflow</code> বাটনে ক্লিক করুন।</li>
+        <li><code>design_idea</code> ঘরে আপনার টি-শার্ট ডিজাইনের ধারণা লিখুন এবং <code>shirt_tone</code> (<code>dark</code> বা <code>light</code>) নির্বাচন করুন।</li>
+        <li>ওয়ার্কফ্লো শেষ হলে এই পেজটি রিফ্রেশ করে ডিজাইন প্রিভিউ দেখুন এবং <strong>Download Print-Ready PNG</strong> বাটনে ক্লিক করে ডাউনলোড করুন।</li>
+      </ol>
+    </section>
+
+    <footer>
+      Powered by Gemini API, rembg, Pillow &amp; GitHub Actions • Hosted on GitHub Pages
+    </footer>
+  </div>
+
+  <script>
+    const previewImg = document.getElementById("designPreview");
+    const fallbackEl = document.getElementById("fallbackMessage");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    function showFallback() {
+      previewImg.style.display = "none";
+      fallbackEl.style.display = "block";
+      downloadBtn.classList.add("btn-disabled");
+      downloadBtn.setAttribute("aria-disabled", "true");
+    }
+
+    // Add cache-busting query param so GitHub Pages shows the latest generated PNG
+    const cacheBustUrl = "output/latest.png?v=" + Date.now();
+    previewImg.addEventListener("error", showFallback);
+    previewImg.src = cacheBustUrl;
+    downloadBtn.href = "output/latest.png";
+  </script>
+</body>
+</html>
