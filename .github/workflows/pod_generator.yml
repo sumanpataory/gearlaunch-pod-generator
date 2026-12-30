@@ -1,0 +1,65 @@
+name: GearLaunch POD Generator
+
+on:
+  workflow_dispatch:
+    inputs:
+      design_idea:
+        description: "T-shirt design idea (English prompt recommended)"
+        required: true
+        type: string
+      shirt_tone:
+        description: "Target t-shirt color tone"
+        required: true
+        type: choice
+        default: dark
+        options:
+          - dark
+          - light
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    name: Generate Print-Ready POD PNG
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "google-genai>=3.8.0" rembg onnxruntime pillow numpy
+
+      - name: Generate POD t-shirt design
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DESIGN_IDEA: ${{ inputs.design_idea }}
+          SHIRT_TONE: ${{ inputs.shirt_tone }}
+        run: python generate_pod.py
+
+      - name: Upload print-ready PNG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gearlaunch-print-ready-png
+          path: output/*.png
+          if-no-files-found: error
+
+      - name: Commit and push generated design
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/
+          if git diff --cached --quiet; then
+            echo "No new output files to commit."
+          else
+            git commit -m "chore: generate POD design (${{ inputs.shirt_tone }})"
+            git push
+          fi
